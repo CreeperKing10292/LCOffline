@@ -1,8 +1,6 @@
 name: Build LCOffline
 
-on:
-  workflow_dispatch:
-  push:
+on: [workflow_dispatch, push]
 
 permissions:
   contents: read
@@ -14,6 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fetch fishhook
+        run: |
+          git clone https://github.com/facebook/fishhook.git vendor/fishhook
+          git -C vendor/fishhook rev-parse HEAD
+
       - name: Compile iOS dylib
         run: |
           mkdir -p dist
@@ -22,16 +25,19 @@ jobs:
             -arch arm64 \
             -miphoneos-version-min=15.0 \
             -dynamiclib -O2 -Wall -Wextra \
+            -Ivendor/fishhook \
             Offline.c \
+            vendor/fishhook/fishhook.c \
             -install_name @rpath/LCOffline.dylib \
             -o dist/LCOffline.dylib
 
           codesign --force --sign - dist/LCOffline.dylib
           file dist/LCOffline.dylib
           xcrun otool -L dist/LCOffline.dylib
+          cp vendor/fishhook/LICENSE dist/fishhook-LICENSE.txt
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LCOffline-v0.1
-          path: dist/LCOffline.dylib
+          name: LCOffline-v0.1.1
+          path: dist/
           if-no-files-found: error
