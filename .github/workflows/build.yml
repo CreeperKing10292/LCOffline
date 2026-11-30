@@ -1,0 +1,37 @@
+name: Build LCOffline
+
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile iOS dylib
+        run: |
+          mkdir -p dist
+
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -miphoneos-version-min=15.0 \
+            -dynamiclib -O2 -Wall -Wextra \
+            Offline.c \
+            -install_name @rpath/LCOffline.dylib \
+            -o dist/LCOffline.dylib
+
+          codesign --force --sign - dist/LCOffline.dylib
+          file dist/LCOffline.dylib
+          xcrun otool -L dist/LCOffline.dylib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LCOffline-v0.1
+          path: dist/LCOffline.dylib
+          if-no-files-found: error
